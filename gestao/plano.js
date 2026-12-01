@@ -173,7 +173,7 @@
   }
 
   V.plano=()=>{
-    const c=cid(),m=mk(),tab=fv('pt','passos');
+    const c=cid(),m=mk(),tab=fv('pt',(plan().visual?'visual':'passos'));
     const T=[['passos','Os 10 passos'],['visual','Plano visual'],['pautas','Acervo de pautas'],['funil','Funil do mês'],['kv','Key visual'],['mapa','Mapa do mês']];
     const body={passos:vPassos,visual:vVisual,pautas:vPautas,funil:vFunil,kv:vKv,mapa:vMapa}[tab]||vPassos;
     return shell(topb('Planejamento do mês',`${esc(cli(c).name)} · ${esc(mesN(m))}`,`<div class="seg"><button data-f="pm" data-v="${shift(m,-1)}">‹ ${Mes(+shift(m,-1).slice(5)-1)}</button><button data-f="pm" data-v="${shift(m,1)}">${Mes(+shift(m,1).slice(5)-1)} ›</button></div>`)+`
