@@ -159,6 +159,8 @@
     const leg=Object.entries(R).filter(([,x])=>x[0]).map(([k,[nm,cl]])=>`<span><i style="background:${cl||'var(--line)'}"></i>${esc(nm)}</span>`).join('')+'<span>A = vaga "assunto do dia" · S = stories de venda · R$ = anúncio</span>';
     const W={};Object.entries(days).forEach(([d,x])=>{if(!d.startsWith(m))return;const w=Math.floor((+d.slice(8)-1+first)/7);(W[w]=W[w]||{c:{},ad:0,s:0});W[w].c[x.role]=(W[w].c[x.role]||0)+1;W[w].ad+=num(x.ad)||0;W[w].s+=x.sale?1:0});
     const wk=Object.keys(W).length?`<h3 class="pv-h">Equilíbrio por semana</h3><div class="pv-wk">${Object.entries(W).map(([w,x])=>{const t=Object.values(x.c).reduce((a,b)=>a+b,0);return `<div class="pv-b"><b>Semana ${+w+1}</b><div class="pv-bar">${Object.entries(x.c).map(([k,q])=>`<span style="flex:${q};background:${(R[k]||[])[1]||'var(--line)'}"></span>`).join('')}</div><small>${Object.entries(x.c).map(([k,q])=>q+' '+((R[k]||[k])[0]||k).toLowerCase()).join(' · ')}${x.s?' · '+x.s+' dias de stories de venda':''} · R$ ${x.ad} em anúncio</small></div>`}).join('')}</div>`:'';
+    const sec=(t,o)=>o&&(o.first||o.paths||o.boxes)?`<h3 class="pv-h">${esc(t)}</h3>${o.intro?`<p class="pa-help">${esc(o.intro)}</p>`:''}<div class="pv-flow">${(o.first||[]).length?`<div class="pv-row">${o.first.map(b=>pvBox(b)).join('')}</div>${(o.paths||[]).length?pvArrow:''}`:''}${(o.paths||[]).length?`<div class="pv-paths">${o.paths.map(b=>pvBox(b,' pv-p')).join('')}</div>`:''}${(o.boxes||[]).length?`<div class="pv-row">${o.boxes.map(b=>pvBox(b)).join('')}</div>`:''}</div>`:'';
+    const stg=sec('Estratégia: como tudo se liga',v.strategy),sto=sec('Stories',v.stories);
     const atd=at.first||at.paths?`<h3 class="pv-h">Atendimento dos leads</h3>${at.intro?`<p class="pa-help">${esc(at.intro)}</p>`:''}<div class="pv-flow">
       ${(at.first||[]).length?`<div class="pv-row">${at.first.map(b=>pvBox(b)).join('')}</div>${pvArrow}`:''}
       ${(at.paths||[]).length?`<div class="pv-paths">${at.paths.map(b=>pvBox(b,' pv-p')).join('')}</div>${pvArrow}`:''}
@@ -169,7 +171,7 @@
       ${funil}
       <h3 class="pv-h">Calendário por cor</h3><div class="pv-leg">${leg}</div>
       <div class="pv-cal"><div class="pv-g">${['seg','ter','qua','qui','sex','sáb','dom'].map(w=>`<span class="pv-w">${w}</span>`).join('')}${cells.join('')}</div>${det}</div>
-      ${wk}${atd}`;
+      ${stg}${wk}${sto}${atd}`;
   }
 
   V.plano=()=>{
