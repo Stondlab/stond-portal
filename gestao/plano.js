@@ -126,10 +126,56 @@
      <label>Assuntos do mês (um por linha; use "assunto: detalhe")<textarea data-pl-f="map.branches" rows="5" placeholder="Milhas: como juntar sem cartão caro&#10;Bastidores: viagem de dezembro">${esc(m.branches||'')}</textarea></label></div>`;
   }
 
+
+  /* ---------- Plano visual: funil desenhado, calendário por cor e atendimento ----------
+     Lê plan().visual = {lead, kpis:[[valor,rótulo]], roles:{chave:[nome,cor]}, days:{'AAAA-MM-DD':{role,stories,ad,adNote,slot,sale}},
+       flow:{entries:[{tag,color,title,text}], filter:{title,text}, paths:[{color,label,title,steps:[],note}], loop:{title,text}},
+       attend:{intro, first:[{tag,color,title,text,note}], paths:[...], call:{title,steps:[]}, objections:[[pergunta,resposta]], followup}}
+     e os cards do mês (posts) para o detalhe de cada dia. */
+  const RL={pos:['Posicionamento','#3f8fd8'],pro:['Prova','#c868b8'],ven:['Venda','#2e9e6a'],off:['Pausa','']};
+  const lk=t=>esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+  const pvBox=(b,cls='')=>`<div class="pv-b${cls}"${b.color?` style="--cc:${esc(b.color)}"`:''}>${b.tag||b.label?`<span class="pv-tag">${esc(b.tag||b.label)}</span>`:''}${b.title?`<b>${esc(b.title)}</b>`:''}${b.text?`<p>${lk(b.text)}</p>`:''}${(b.steps||[]).length?`<ol>${b.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${b.note?`<small>${esc(b.note)}</small>`:''}</div>`;
+  const pvArrow='<div class="pv-ar" aria-hidden="true">↓</div>';
+  function vVisual(){
+    const pl=plan(),v=pl.visual||{},c=cid(),m=mk(),R={...RL,...(v.roles||{})},days=v.days||{};
+    const [y,mm]=m.split('-').map(Number),n=new Date(y,mm,0).getDate(),first=(new Date(y,mm-1,1).getDay()+6)%7;
+    const P=posts().filter(p=>p.client_id===c&&String(p.date||'').startsWith(m)&&p.type!=='story');
+    const roleOf=d=>(days[d]||{}).role||'';
+    let sel=fv('pvd','');if(!sel||!sel.startsWith(m)){const t=today();sel=t.startsWith(m)?t:m+'-01'}
+    const fl=v.flow||{},at=v.attend||{};
+    const funil=fl.filter?`<h3 class="pv-h">Funil do anúncio ao contrato</h3><div class="pv-flow">
+      ${(fl.entries||[]).length?`<div class="pv-row">${fl.entries.map(b=>pvBox(b)).join('')}</div>${pvArrow}`:''}
+      ${pvBox(fl.filter,' pv-fil')}${pvArrow}
+      <div class="pv-paths">${(fl.paths||[]).map(b=>pvBox(b,' pv-p')).join('')}</div>
+      ${fl.loop?pvBox(fl.loop,' pv-loop'):''}</div>`:'';
+    const cells=[];for(let i=0;i<first;i++)cells.push('<span></span>');
+    for(let d=1;d<=n;d++){const ds=m+'-'+String(d).padStart(2,'0'),r=roleOf(ds),dd=days[ds]||{},it=P.filter(p=>p.date===ds),col=R[r]?R[r][1]:'';
+      cells.push(`<button class="pv-d${r==='off'?' off':''}${!r?' none':''}" data-pv-day="${ds}" aria-pressed="${ds===sel}" style="${col?'--cc:'+col:''}"><span class="pv-n">${d}</span><span class="pv-t">${esc((it[0]||{}).title||'')}</span><span class="pv-m">${it.length?`<s>${it.length}</s>`:''}${dd.slot?'<s>A</s>':''}${dd.sale?'<s>S</s>':''}${num(dd.ad)?`<s>R$${esc(dd.ad)}</s>`:''}</span></button>`)}
+    const dd=days[sel]||{},r=roleOf(sel),it=P.filter(p=>p.date===sel).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
+    const row=(k,x)=>x?`<dt>${k}</dt><dd>${x}</dd>`:'';
+    const det=`<div class="pv-det">${r&&R[r]?`<span class="pv-tag" style="--cc:${R[r][1]||'var(--muted)'}">${esc(R[r][0])}</span>`:''}<h4>${esc(fmtD(sel))}</h4>
+      ${it.map(p=>`<div class="pv-post"><div class="pv-ph"><span class="pill" data-ty="${esc(p.type)}">${ty(p.type)}</span>${p.time?`<small>${esc(p.time)}</small>`:''}${p.keyword?`<span class="kw">${esc(p.keyword.toUpperCase())}</span>`:''}</div><b>${esc(p.title||'Sem título')}</b>${p.brief?`<div class="pv-br">${lk(p.brief)}</div>`:''}<button class="btn sm ghost" data-edit-post="${esc(p.id)}">Abrir card</button></div>`).join('')||'<p class="pa-help">Nenhum card neste dia.</p>'}
+      <dl>${row('Post 12h',dd.slot?esc(dd.slot):'')}${row('Stories',esc(dd.stories||'')+(dd.sale?' · dia de stories de venda':''))}${row('Anúncio',num(dd.ad)?'R$ '+esc(dd.ad)+(dd.adNote?' · '+esc(dd.adNote):''):esc(dd.adNote||''))}</dl></div>`;
+    const leg=Object.entries(R).filter(([,x])=>x[0]).map(([k,[nm,cl]])=>`<span><i style="background:${cl||'var(--line)'}"></i>${esc(nm)}</span>`).join('')+'<span>A = vaga "assunto do dia" · S = stories de venda · R$ = anúncio</span>';
+    const W={};Object.entries(days).forEach(([d,x])=>{if(!d.startsWith(m))return;const w=Math.floor((+d.slice(8)-1+first)/7);(W[w]=W[w]||{c:{},ad:0,s:0});W[w].c[x.role]=(W[w].c[x.role]||0)+1;W[w].ad+=num(x.ad)||0;W[w].s+=x.sale?1:0});
+    const wk=Object.keys(W).length?`<h3 class="pv-h">Equilíbrio por semana</h3><div class="pv-wk">${Object.entries(W).map(([w,x])=>{const t=Object.values(x.c).reduce((a,b)=>a+b,0);return `<div class="pv-b"><b>Semana ${+w+1}</b><div class="pv-bar">${Object.entries(x.c).map(([k,q])=>`<span style="flex:${q};background:${(R[k]||[])[1]||'var(--line)'}"></span>`).join('')}</div><small>${Object.entries(x.c).map(([k,q])=>q+' '+((R[k]||[k])[0]||k).toLowerCase()).join(' · ')}${x.s?' · '+x.s+' dias de stories de venda':''} · R$ ${x.ad} em anúncio</small></div>`}).join('')}</div>`:'';
+    const atd=at.first||at.paths?`<h3 class="pv-h">Atendimento dos leads</h3>${at.intro?`<p class="pa-help">${esc(at.intro)}</p>`:''}<div class="pv-flow">
+      ${(at.first||[]).length?`<div class="pv-row">${at.first.map(b=>pvBox(b)).join('')}</div>${pvArrow}`:''}
+      ${(at.paths||[]).length?`<div class="pv-paths">${at.paths.map(b=>pvBox(b,' pv-p')).join('')}</div>${pvArrow}`:''}
+      <div class="pv-row">${at.call?pvBox({...at.call,color:at.call.color||'#2e9e6a'}):''}${(at.objections||[]).length?`<div class="pv-b" style="--cc:#c868b8"><span class="pv-tag">Objeções</span><b>Respostas prontas</b>${at.objections.map(([q,a])=>`<p><b>${esc(q)}</b> ${esc(a)}</p>`).join('')}</div>`:''}</div>
+      ${at.followup?pvBox({title:'Quem sumiu',text:at.followup},' pv-loop'):''}</div>`:'';
+    if(!v.flow&&!Object.keys(days).length&&!at.first)return `<p class="pa-help">Ainda não tem plano visual para ${esc(mesN(m))}. Ele aparece aqui quando o planejamento do mês ganha funil, papel de cada dia e atendimento.</p>`;
+    return `${v.lead?`<div class="pv-lead"><p>${esc(v.lead)}</p>${(v.kpis||[]).length?`<div class="pv-k">${v.kpis.map(([a,b])=>`<div><b>${esc(a)}</b><small>${esc(b)}</small></div>`).join('')}</div>`:''}</div>`:''}
+      ${funil}
+      <h3 class="pv-h">Calendário por cor</h3><div class="pv-leg">${leg}</div>
+      <div class="pv-cal"><div class="pv-g">${['seg','ter','qua','qui','sex','sáb','dom'].map(w=>`<span class="pv-w">${w}</span>`).join('')}${cells.join('')}</div>${det}</div>
+      ${wk}${atd}`;
+  }
+
   V.plano=()=>{
-    const c=cid(),m=mk(),tab=fv('pt','passos');
-    const T=[['passos','Os 10 passos'],['pautas','Acervo de pautas'],['funil','Funil do mês'],['kv','Key visual'],['mapa','Mapa do mês']];
-    const body={passos:vPassos,pautas:vPautas,funil:vFunil,kv:vKv,mapa:vMapa}[tab]||vPassos;
+    const c=cid(),m=mk(),tab=fv('pt',(plan().visual?'visual':'passos'));
+    const T=[['passos','Os 10 passos'],['visual','Plano visual'],['pautas','Acervo de pautas'],['funil','Funil do mês'],['kv','Key visual'],['mapa','Mapa do mês']];
+    const body={passos:vPassos,visual:vVisual,pautas:vPautas,funil:vFunil,kv:vKv,mapa:vMapa}[tab]||vPassos;
     return shell(topb('Planejamento do mês',`${esc(cli(c).name)} · ${esc(mesN(m))}`,`<div class="seg"><button data-f="pm" data-v="${shift(m,-1)}">‹ ${Mes(+shift(m,-1).slice(5)-1)}</button><button data-f="pm" data-v="${shift(m,1)}">${Mes(+shift(m,1).slice(5)-1)} ›</button></div>`)+`
      <div class="filters">${segF('pc',CL().map(k=>[k.id,k.name]))}</div>
      <div class="pl-tabs">${T.map(([k,l])=>`<button data-f="pt" data-v="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>
@@ -174,6 +220,7 @@
       if(INPAGE[k]){FILT.pt=INPAGE[k];render();return}
       if(k==='marca')FILT.mc=c;if(k==='met')FILT.mc=c;if(k==='dem'){FILT.dc=c;FILT.dm=m}if(k==='agenda')CALM=pd(m+'-01');
       go(k);return}
+    const pd_=t.closest('[data-pv-day]');if(pd_){FILT.pvd=pd_.dataset.pvDay;render();return}
     const tb=t.closest('[data-pl-tab]');if(tb){FILT.pt=tb.dataset.plTab;render();const i=$('#pat');if(i)i.focus();return}
     const vt=t.closest('[data-pa-vote]');if(vt){const id=vt.dataset.paVote,p=doc1('pautas',id),V_=new Set(p.votes||[]),N=new Set(p.voters||[]);
       if(V_.has(ME.email)){V_.delete(ME.email);N.delete(ME.name)}else{V_.add(ME.email);N.add(ME.name)}
