@@ -27,7 +27,7 @@
     const pgs={};soma('pagina','URL').forEach(([k,v])=>{const p=pg(k);pgs[p]=(pgs[p]||0)+v});
     return `<div class="dg-c" style="margin-top:16px"><div class="dg-h"><b>Comportamento no site · Clarity</b><small>${G.length} dia(s) lido(s)</small></div>
       <div class="bento" style="margin-top:8px">
-       <div class="bx"><span class="lb">Sessões</span><div class="num">${ses}</div><span class="ft">${bots} de robôs, fora da conta</span></div>
+       <div class="bx"><span class="lb">Sessões</span><div class="num">${ses}</div><span class="ft">${bots} de robôs detectados</span></div>
        <div class="bx"><span class="lb">Tempo ativo médio</span><div class="num">${ses?seg(ativo/ses):'–'}</div><span class="ft">por sessão</span></div>
        <div class="bx"><span class="lb">Rolagem média</span><div class="num">${nr?Math.round(rol/nr)+'%':'–'}</div><span class="ft">da página</span></div>
        <div class="bx"><span class="lb">Cliques de raiva</span><div class="num">${raiva}</div><span class="ft">${mortos} cliques mortos · ${volta} voltas rápidas</span></div>
